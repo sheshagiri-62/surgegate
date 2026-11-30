@@ -272,9 +272,13 @@ data "aws_iam_policy_document" "tickets" {
   statement {
     sid     = "SendTicketEmails"
     actions = ["ses:SendEmail", "ses:SendRawEmail"]
+    # The sender identity is account-wide: dev creates it (ses_identity_enabled), demo reuses it.
+    # Demo listed no identity here, so every send failed with AccessDeniedException and 235
+    # ticket jobs reached the DLQ (30 Nov load test). identity/* = this account's verified
+    # identities (just that sender), and keeps the address itself out of the policy text.
     resources = concat(
       [aws_sesv2_configuration_set.tickets.arn],
-      [for i in aws_sesv2_email_identity.sender : i.arn],
+      var.ses_identity_enabled ? [for i in aws_sesv2_email_identity.sender : i.arn] : ["arn:aws:ses:${local.region}:${local.account}:identity/*"],
     )
   }
   statement {
