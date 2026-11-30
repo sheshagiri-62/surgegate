@@ -12,12 +12,12 @@ Tick a box only when the task report exists in `docs/progress/day-XX/`.
 - [x] Free-plan service check (read-only, 19 Nov): EKS and WAF reachable; MSK and Kinesis blocked (`SubscriptionRequiredException`)
 - [x] Decision: sale-events stream = EventBridge + Kinesis, not MSK ([ADR 002](../adr/002-eventbridge-kinesis-instead-of-msk.md))
 - [x] Paid plan confirmed (`accountPlanType: PAID`, 19 Nov; $140 credit kept)
-- [ ] Kinesis reachable after the upgrade (still `SubscriptionRequiredException`, 19 Nov) — re-check evening + 20 Nov morning
-- [ ] EC2 vCPU quota 16 in ap-south-1 (request CASE_OPENED; current value 8, 19 Nov 06:07 UTC)
+- [x] Kinesis reachable after the upgrade (used since Day 8: sale-events stream)
+- [x] EC2 vCPU quota in ap-south-1: 16 (21 Nov), then **32 On-Demand + 32 Spot** (25 Nov, for the demo load tests)
 - [ ] Root user: MFA on, no access keys, never used again
 - [x] IAM user `sheshagiri-admin`; CLI login with `aws login --profile surgegate` (verified with `sts get-caller-identity`)
 - [ ] IAM user MFA confirmed
-- [ ] AWS Budgets: alerts at $15, $30 and $45 to email
+- [x] AWS Budgets: alerts at $15, $30 and $45 to email (`surgegate-monthly`, in Terraform since Day 9, usage before credits)
 - [ ] Azure for Students account (PES email)
 - [x] GitHub repository `surgegate` (public)
 - [x] Branch protection on `main` (required check `infra-plan`, 0 approvals)
@@ -32,7 +32,7 @@ Tick a box only when the task report exists in `docs/progress/day-XX/`.
 
 **Habits**
 
-- [ ] Provider `default_tags`: `Project=surgegate`, `Env`, `Component`
+- [x] Provider `default_tags`: `Project=surgegate`, `Env`, `Component`
 - [ ] `make down` at the end of every session
 
 ## Phase 1 — Foundations (Days 1–2) → M1
@@ -105,7 +105,7 @@ Tick a box only when the task report exists in `docs/progress/day-XX/`.
 
 - [x] 1. Ticket worker: PDF + QR code to S3, email through SES (verified sandbox addresses) ([task-01-ticket-worker](day-08/task-01-ticket-worker.md); live: 3.3 s to email, replay = no second email, 39 redriven copies → 3 emails)
 - [x] 2. `events` module: EventBridge bus + Kinesis stream `sale-events`; producers in the queue Lambdas and the booking API — **done early on Day 7** (Pipe stream → bus; consumers still Day 8)
-- [ ] 3. Consumers: live-dashboard (WebSocket push), analytics (S3 + Athena table), audit — **live-dashboard ([task-03a](day-08/task-03a-live-dashboard.md)) and analytics ([task-03b](day-08/task-03b-analytics.md)) done; audit skipped (cut list, revisit after Day 10)**
+- [ ] 3. Consumers: live-dashboard (WebSocket push), analytics (S3 + Athena table), audit — **live-dashboard ([task-03a](day-08/task-03a-live-dashboard.md)) and analytics ([task-03b](day-08/task-03b-analytics.md)) done; audit → **future work** (1 Dec decision)**
 - [x] 4. Organiser SSR dashboard on EKS: live numbers, pause/resume, admission rate, attendee export; gate check-in endpoint ([task-04-organiser-dashboard](day-08/task-04-organiser-dashboard.md); live via CloudFront: one-time check-in, CSV with stored email + formula escaping, relative redirects)
 
 - [x] 5. (added, your request) Buyer site on S3 behind the same CloudFront: `/queue/` page renamed to `/waiting/`, rewrite function, explicit ALB behaviours, allow-lists, CI deploy role ([task-05-buyer-site-s3](day-08/task-05-buyer-site-s3.md); M3 edge check re-run: all pass)
@@ -126,7 +126,7 @@ Tick a box only when the task report exists in `docs/progress/day-XX/`.
 
 - [x] 1. Pre-scaling job 15 minutes before a sale; backpressure Lambda lowering the admission rate when p95 > 500 ms ([task-01-prescale-backpressure](day-10/task-01-prescale-backpressure.md); live: 3rd pod ready 9 min before a sale; rate 250 → 175 → 122 when slow, back to 250 after)
 - [x] 2. Argo Rollouts canary for the booking API with automatic rollback on error rate ([task-02-canary-rollback](day-10/task-02-canary-rollback.md); broken release aborted 5 min 57 s after merge, rolled back 9 s later, 10.3% failed while live; graceful-shutdown fix: 0 errors in 2 restarts)
-- [x] 3. Security: GuardDuty, Security Hub, CloudTrail; ECR scan and Trivy gates; secrets rotation check ([task-03-security](day-10/task-03-security.md); trials to ~26 Dec, Config 27 types; 24 h cost + FSBP score follow-up open; secrets: RDS master rotates every 7 days; 3 of 4 signing-key verifiers are single-key, so rotation needs multi-key support first, see report)
+- [x] 3. Security: GuardDuty, Security Hub, CloudTrail; ECR scan and Trivy gates; secrets rotation check ([task-03-security](day-10/task-03-security.md); trials to ~26 Dec, Config 27 types; follow-up: Config $0.02/day, FSBP 73%, 5 free quick fixes open ([SUMMARY](day-10/SUMMARY.md)); secrets: RDS master rotates every 7 days; 3 of 4 signing-key verifiers are single-key, so rotation needs multi-key support first, see report)
 - [ ] 4. k6 runs at 10,000 then 50,000 virtual users; record join success, booking p95, oversold seats, cost
   - **WAF (Day 9):** run k6 against the **CloudFront URL** (`QUEUE_API=https://<distribution>`; `execute-api` answers 403) with the load-generator ALLOW rule on: `-var=enable_waf=true -var=waf_load_test_enabled=true -var='waf_load_test_cidrs=["<generator IP>/32"]'`, and switch it off right after the run.
   - **Kinesis at 50k users (note from Day 8):** one provisioned shard takes 1,000 records/s (1 MB/s) for writes, so it will throttle (`ProvisionedThroughputExceededException`). For the demo environment, use **on-demand** mode or enough shards (`shard_count` in `infra/envs/demo`), and producers must handle throttling: retry with backoff in the background and never block or fail the request path (today's producers are best-effort and log on failure).
@@ -140,7 +140,7 @@ Tick a box only when the task report exists in `docs/progress/day-XX/`.
 
 - [ ] 1. AWS FIS experiment: cut one AZ's subnets for 5 minutes during a k6 run; record lost orders (target 0)
 - [ ] 2. Restore drill: point-in-time restore of RDS to a new instance; record the time as RTO
-- [ ] 3. Azure: Static Web Apps status page; nightly backup copy to Blob Storage via GitHub Actions federated login
+- [ ] 3. Azure: Static Web Apps status page; nightly backup copy to Blob Storage via GitHub Actions federated login — **future work** (1 Dec decision; README will say so)
 - [ ] 4. Cost report: total spend, cost per sale event from tags and Cost Explorer
 - [ ] 5. (added) UI polish:
   - organiser events list **newest first** (Valve test was on top during M4)
