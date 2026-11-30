@@ -16,6 +16,10 @@ module "karpenter" {
   cluster_name                    = module.eks.cluster_name
   namespace                       = "kube-system"
   create_pod_identity_association = true
+  # The controller policy is ~6.5 KB: over the 6,144-character limit of a managed policy
+  # ("LimitExceeded: Cannot exceed quota for PolicySize", first demo apply, 30 Nov). An inline
+  # role policy allows 10,240.
+  enable_inline_policy = true
 
   # Fixed name: the EC2NodeClass refers to it.
   node_iam_role_use_name_prefix = false
