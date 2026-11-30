@@ -6,7 +6,7 @@ targetGroupBinding:
 
 secretId: surgegate/demo/data/razorpay
 
-webhookUrl: set-by-demo_values.py-after-the-first-apply/webhooks/razorpay
+webhookUrl: https://d2pknb3vuu06ll.cloudfront.net/webhooks/razorpay
 
 callbackAllowOrigins:
-  - set-by-demo_values.py-after-the-first-apply
+  - https://d2pknb3vuu06ll.cloudfront.net
