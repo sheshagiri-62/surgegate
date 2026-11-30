@@ -79,3 +79,31 @@ def test_unknown_event_is_retried_not_lost(aws):
     }
     out = sequencer.handler({"Records": [{"messageId": "m1", "body": json.dumps(msg)}]}, None)
     assert out == {"batchItemFailures": [{"itemIdentifier": "m1"}]}
+
+
+def test_parallel_assign_numbers_every_place_once_in_order(aws, monkeypatch):
+    from sg_queue import positions
+    from sg_queue.common import pk, table, user_sk
+
+    monkeypatch.setenv("ASSIGN_WORKERS", "8")
+    event_id = "00000000-0000-0000-0000-0000000000aa"
+    t = table()
+    t.put_item(Item={"PK": pk(event_id), "SK": "META", "next_position": 0})
+    subs = [f"user-{i:04d}" for i in range(300)]
+    for sub in subs:
+        t.put_item(
+            Item={"PK": pk(event_id), "SK": user_sk(sub), "joined_at": "2026-11-30T21:00:00+00:00"}
+        )
+    t.update_item(  # one place already numbered: must be skipped, not renumbered
+        Key={"PK": pk(event_id), "SK": user_sk(subs[5])},
+        UpdateExpression="SET #p = :p",
+        ExpressionAttributeNames={"#p": "position"},
+        ExpressionAttributeValues={":p": 999},
+    )
+    assert positions.assign(event_id, subs) == 299
+    got = {
+        sub: int(t.get_item(Key={"PK": pk(event_id), "SK": user_sk(sub)})["Item"]["position"])
+        for sub in subs
+    }
+    assert got[subs[5]] == 999
+    assert [got[s] for s in subs if s != subs[5]] == [i + 1 for i in range(300) if i != 5]

@@ -20,7 +20,7 @@ locals {
     }
     starter = {
       handler = "sg_queue.starter.handler"
-      timeout = 60
+      timeout = 300 # shuffles the whole pre-queue (50k places: ~30 s with parallel writes)
       memory  = 256
     }
     position = {
