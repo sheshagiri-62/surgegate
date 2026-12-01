@@ -62,6 +62,13 @@ export const options = {
     fan_join_ok: ['rate>0.999'], // blueprint SLO: 99.9% of joins succeed
     'http_req_duration{stage:join}': ['p(95)<1000'],
     'http_req_duration{stage:hold}': ['p(95)<1000'],
+    // reported per stage (k6 only keeps sub-metrics that have a threshold)
+    'http_req_duration{stage:serving}': ['p(95)<5000'],
+    'http_req_duration{stage:position}': ['p(95)<5000'],
+    'http_req_duration{stage:admit}': ['p(95)<5000'],
+    'http_req_duration{stage:seats}': ['p(95)<5000'],
+    'http_req_duration{stage:order}': ['p(95)<5000'],
+    'http_req_duration{stage:pay}': ['p(95)<5000'],
   },
 };
 

@@ -603,6 +603,27 @@ def collect(_: argparse.Namespace) -> None:
         for line in kubectl("-n", NS, "logs", pod, "-c", "k6", check=False).splitlines():
             if line.startswith("K6_SUMMARY "):
                 shards.append(json.loads(line[len("K6_SUMMARY ") :]))
+    if not shards:
+        # Karpenter removes the empty Spot node a minute after the shards finish, and the pod
+        # logs go with it (30 Nov 10k run): read the copies Container Insights shipped.
+        pages = (
+            boto3.client("logs", region_name=REGION)
+            .get_paginator("filter_log_events")
+            .paginate(
+                logGroupName=f"/aws/containerinsights/{NAME}/application",
+                filterPattern='"K6_SUMMARY"',
+                startTime=(st["start_at"] - 3600) * 1000,
+            )
+        )
+        for page in pages:
+            for ev in page["events"]:
+                stream = ev["logStreamName"]
+                if f"k6-fans-{st['run']}-" not in stream or "_loadtest_k6-" not in stream:
+                    continue
+                msg = ev["message"]
+                line = json.loads(msg).get("log", msg) if msg.startswith("{") else msg
+                if line.startswith("K6_SUMMARY "):
+                    shards.append(json.loads(line[len("K6_SUMMARY ") :]))
     total = lambda m, f="count": sum(s["metrics"].get(m, {}).get(f, 0) for s in shards)  # noqa: E731
     result = {
         "run": st["run"],
@@ -639,6 +660,16 @@ def collect(_: argparse.Namespace) -> None:
                 default=0,
             )
             for stage in ("join", "serving", "position", "admit", "seats", "hold", "order", "pay")
+        },
+        "p99_ms_worst_shard": {
+            stage: max(
+                (
+                    s["metrics"].get(f"http_req_duration{{stage:{stage}}}", {}).get("p(99)", 0)
+                    for s in shards
+                ),
+                default=0,
+            )
+            for stage in ("join", "position", "admit", "seats", "hold", "order", "pay")
         },
         "sold_out_at": st.get("sold_out_at"),
         "sale_starts_at": st.get("sale_starts_at"),

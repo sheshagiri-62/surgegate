@@ -23,23 +23,23 @@ database:
   instanceId: surgegate-demo-pg
 
 auth:
-  userPoolId: set-by-demo_values.py-after-the-first-apply
+  userPoolId: ap-south-1_KblWTjGa6
   clientIds:
-    - set-by-demo_values.py-after-the-first-apply # buyer-web
-    - set-by-demo_values.py-after-the-first-apply # organiser-web
-    - set-by-demo_values.py-after-the-first-apply # test (load-test organiser script)
+    - 1dvakjc8qnsgcfpbhm9hkiekt5 # buyer-web
+    - 407den4gf6nssji3q182hsrcjv # organiser-web
+    - 1a8b2npfen2pea3kvjghpaml5c # test (load-test organiser script)
   # Load-test window ONLY (enable_loadtest): empty again after the test (re-run this script).
   loadtestIssuer:
-    issuer: ""
-    audience: ""
+    issuer: "https://2zdyp4xjk6nhyh6d4dzoudbw6y0nryzz.lambda-url.ap-south-1.on.aws"
+    audience: "surgegate-demo-loadtest"
 
 redis:
-  host: set-by-demo_values.py-after-the-first-apply
+  host: master.surgegate-demo-redis.cr9kvu.aps1.cache.amazonaws.com
   authSecretId: surgegate/demo/data/redis-auth
 
 cors:
   allowOrigins:
-    - set-by-demo_values.py-after-the-first-apply
+    - https://d2pknb3vuu06ll.cloudfront.net
 
 queue:
   table: surgegate-demo-queue
@@ -59,18 +59,18 @@ payments:
   secretId: surgegate/demo/data/razorpay
   mock:
     apiUrl: http://mock-pay.mock-pay.svc.cluster.local
-    checkoutBase: set-by-demo_values.py-after-the-first-apply
+    checkoutBase: https://d2pknb3vuu06ll.cloudfront.net
   returnOrigins:
-    - set-by-demo_values.py-after-the-first-apply
+    - https://d2pknb3vuu06ll.cloudfront.net
   queueUrl: https://sqs.ap-south-1.amazonaws.com/968077439619/surgegate-demo-payments
 
 tickets:
-  bucket: set-by-demo_values.py-after-the-first-apply
+  bucket: surgegate-demo-tickets-968077439619
   keySecretId: surgegate/demo/data/ticket-key
 
 live:
   keySecretId: surgegate/demo/events/live-key
-  wsUrl: set-by-demo_values.py-after-the-first-apply
+  wsUrl: wss://qus3zinyi5.execute-api.ap-south-1.amazonaws.com/live
 
 environment: demo
 tracing:
@@ -79,5 +79,5 @@ tracing:
 
 rollout:
   analysis:
-    loadBalancer: set-by-demo_values.py-after-the-first-apply
-    targetGroup: set-by-demo_values.py-after-the-first-apply
+    loadBalancer: app/surgegate-demo-api/5774214a36407390
+    targetGroup: targetgroup/surgegate-demo-booking-api/e36efbe37415489f

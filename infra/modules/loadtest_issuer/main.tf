@@ -112,7 +112,7 @@ resource "aws_lambda_function" "issuer" {
   }
 
   tags       = local.tags
-  depends_on = [aws_iam_role_policy.issuer]
+  depends_on = [aws_iam_role_policy.issuer, aws_ssm_service_setting.high_throughput]
 }
 
 # Public by design: JWT checkers (API Gateway, the booking API) fetch the public key anonymously.
@@ -175,4 +175,17 @@ resource "aws_eks_pod_identity_association" "k6" {
   service_account = var.k6_service_account
   role_arn        = aws_iam_role.k6.arn
   tags            = local.tags
+}
+
+# Parameter Store answers ~40 GetParameter/s by default. At a 10k-fan join burst, API Gateway's
+# authorizer fetched the JWKS ~750 times in a minute; 300 cold issuer instances each read SSM,
+# calls slowed to 2.4 s and 297 joins got 401 "JWKS communication error" (30 Nov). Higher
+# throughput (10,000/s, $0.05 per 10,000 calls) only for the test window: removing this module
+# resets the account setting to the default.
+data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
+
+resource "aws_ssm_service_setting" "high_throughput" {
+  setting_id    = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:servicesetting/ssm/parameter-store/high-throughput-enabled"
+  setting_value = "true"
 }

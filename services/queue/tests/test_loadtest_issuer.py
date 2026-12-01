@@ -70,3 +70,10 @@ def test_no_key_yet_is_503(ssm):
 )
 def test_nothing_else(ssm, path, method, status):
     assert loadtest_issuer.handler(event(path, method), None)["statusCode"] == status
+
+
+def test_empty_key_list_is_not_cached(ssm):
+    put(ssm, [])
+    assert loadtest_issuer.handler(event("/.well-known/jwks.json"), None)["statusCode"] == 503
+    put(ssm, [PUBLIC])  # keygen right after: served at once, not after the 5-minute cache
+    assert loadtest_issuer.handler(event("/.well-known/jwks.json"), None)["statusCode"] == 200

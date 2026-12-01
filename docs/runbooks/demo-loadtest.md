@@ -17,11 +17,19 @@ terraform -chdir=infra/envs/demo plan -out=win.tfplan \
   -var=enable_nat_gateway=true -var=enable_eks=true -var=enable_data=true \
   -var=enable_kinesis=true -var=enable_waf=true -var=enable_loadtest=true
 terraform -chdir=infra/envs/demo apply win.tfplan       # ~25 min (EKS, Multi-AZ RDS)
+# The FIRST apply stops at the queue authorizer: API Gateway fetches the issuer's key when it
+# creates the authorizer, and there is no key yet ("No public key has been found with this
+# issuer"). Everything else is created. Then:
 terraform -chdir=infra/envs/demo output -json > tests/load/.demo-out.json
+python tests/load/demo_loadtest.py keygen   # (queue venv: needs botocore[crt] for aws login)
+# plan + apply again with the same -var flags: creates the authorizer (and anything left)
 python infra/scripts/demo_values.py tests/load/.demo-out.json   # values-demo.yaml x 3
 # branch + PR + merge -> Argo CD syncs booking-api, mock-pay, organiser (1-minute poll)
 aws eks update-kubeconfig --name surgegate-demo --region ap-south-1
-python tests/load/demo_loadtest.py keygen   # issuer key: private -> Secrets Manager, public -> SSM
+# ONE-TIME per new demo: copy the booking-pass key into CloudFront's KeyValueStore
+# (surgegate-demo-edge, key "pass-key" = secret surgegate/demo/queue/pass-key, never printed).
+# Without it the edge refuses every /book/* request with 403 (30 Nov 10k run: ~1,000 admitted
+# fans got no seat map). Day 6 Task 2 documents the same step for dev.
 ```
 
 The buyer site goes to the demo bucket through `build-deploy-buyer` (`site_deploy_envs`).

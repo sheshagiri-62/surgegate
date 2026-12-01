@@ -6,4 +6,4 @@ targetGroupBinding:
 
 cognito:
   region: ap-south-1
-  clientId: set-by-demo_values.py-after-the-first-apply
+  clientId: 407den4gf6nssji3q182hsrcjv

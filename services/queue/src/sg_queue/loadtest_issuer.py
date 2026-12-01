@@ -33,7 +33,8 @@ def jwks() -> str:
     if any(set(k) & {"d", "p", "q", "dp", "dq", "qi"} for k in keys):
         raise ValueError("JWKS parameter contains private key fields")
     body = json.dumps({"keys": keys})
-    _cache["jwks"] = (time.monotonic(), body)
+    if keys:  # never cache "no key yet": keygen must take effect at once
+        _cache["jwks"] = (time.monotonic(), body)
     return body
 
 
