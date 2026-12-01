@@ -79,3 +79,6 @@ infra/envs/*/.restore_snapshot
 # demo load test (Day 10 Task 4): terraform outputs + run state, never committed
 tests/load/.demo-out.json
 tests/load/.demo-run.json
+
+# DR drills (Day 11): run state, never committed
+tests/dr/.az-drill.json

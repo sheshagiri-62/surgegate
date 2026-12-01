@@ -241,10 +241,13 @@ module "queue" {
   loadtest_audience = var.enable_loadtest ? module.loadtest_issuer[0].audience : ""
 
   # 50k fans: stage limits under the account's 10,000 rps / 5,000 burst (dev: 1,000 / 2,000).
-  throttle_rate      = 5000
-  throttle_burst     = 5000
-  sale_events_stream = module.events.stream_name
-  sale_events_arn    = module.events.stream_arn
+  throttle_rate  = 5000
+  throttle_burst = 5000
+  # 50k run (30 Nov): dev's 2 parallel sequencers numbered ~75 joins/s and 39,000 waited in
+  # SQS. 20 x 100-message batches keep up with 50k arrivals in 60 s (Lambda limit 1,000).
+  sequencer_max_concurrency = 20
+  sale_events_stream        = module.events.stream_name
+  sale_events_arn           = module.events.stream_arn
 
   # Only requests through our CloudFront (and so through WAF) once required (Day 9 Task 2).
   origin_verify_secret   = aws_secretsmanager_secret_version.origin_verify.secret_string

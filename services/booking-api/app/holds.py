@@ -12,7 +12,7 @@ One transaction per hold:
   3. INSERT the hold row
   4. the conditional UPDATE    -> seats locked in id order (no deadlocks between multi-seat
                                   holds); fewer rows than asked = someone was faster -> ROLLBACK
-  5. COMMIT, then invalidate the seat-map cache
+  5. COMMIT (the seat-map cache is NOT invalidated: its 1 s TTL covers holds)
 """
 
 from __future__ import annotations
@@ -25,7 +25,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app import cache
 from app.models import Event, Hold
 
 HOLD_MINUTES = 10
@@ -131,7 +130,8 @@ def create_hold(
             raise HoldError(409, "seats are busy, please try again") from exc
         raise
 
-    cache.invalidate_seat_map(str(event_id))
+    # No seat-map invalidation here: rebuilding the 2,000-seat map after every hold was the
+    # sale-start bottleneck (30 Nov). The cached map is at most 1 s old (cache.FRESH_TTL).
     return HoldResult(
         hold_id=hold.id,
         expires_at=expires_at,

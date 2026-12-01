@@ -111,3 +111,9 @@ variable "queue_origin_verify_required" {
   type        = bool
   default     = true # on since 25 Nov (buyer site + k6 use CloudFront)
 }
+
+variable "enable_chaos" {
+  description = "AWS FIS AZ-outage templates (Day 11 drill). true only for the test window; templates cost nothing until started."
+  type        = bool
+  default     = false
+}

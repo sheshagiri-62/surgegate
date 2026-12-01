@@ -42,6 +42,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
 log = logging.getLogger("mock-pay")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -352,7 +353,9 @@ async def checkout_pay(order_id: str, request: Request):
     outcome = (form.get("outcome") or [""])[0]
     if outcome not in ("success", "fail"):
         raise HTTPException(400, "outcome must be success or fail")
-    result = pay(order_id, outcome)  # amount comes from the stored order, never the form
+    # pay() and secret() block (lock, Secrets Manager on a cache miss): run them in the thread
+    # pool so this single-process mock keeps answering /v1/orders meanwhile (1 Dec).
+    result = await run_in_threadpool(pay, order_id, outcome)  # amount from the stored order
     payment, order = result["payment"], ORDERS[order_id]
     callback = order["notes"].get("callback_url", "")
     if callback and callback_allowed(callback):
@@ -362,7 +365,7 @@ async def checkout_pay(order_id: str, request: Request):
                 "razorpay_order_id": order_id,
                 # Razorpay's checkout signature: HMAC(key_secret, "order_id|payment_id")
                 "razorpay_signature": hmac.new(
-                    secret()["key_secret"].encode(),
+                    (await run_in_threadpool(secret))["key_secret"].encode(),
                     f"{order_id}|{payment['id']}".encode(),
                     hashlib.sha256,
                 ).hexdigest(),

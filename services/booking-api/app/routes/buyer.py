@@ -69,16 +69,17 @@ def load_seat_map(db: Session, event_id: uuid.UUID) -> dict | None:
 
 
 @router.get("/{event_id}/seats")
-def seat_map(
-    event_id: uuid.UUID, user: AnyUser, booking_pass: BookingPass, db: DB, response: Response
-) -> dict:
+def seat_map(event_id: uuid.UUID, user: AnyUser, booking_pass: BookingPass, db: DB) -> Response:
     """Seat map with each seat's status. Served from Redis; may lag a moment behind holds."""
-    data, source = cache.get_seat_map(str(event_id), lambda: load_seat_map(db, event_id))
-    if data is None:
+    blob, source = cache.get_seat_map(str(event_id), lambda: load_seat_map(db, event_id))
+    if blob is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "event not found")
-    response.headers["X-Cache"] = source
-    response.headers["Cache-Control"] = "private, max-age=1"
-    return data
+    # The cached JSON bytes as they are: no decode + re-encode of the ~300 KB map per request.
+    return Response(
+        blob,
+        media_type="application/json",
+        headers={"X-Cache": source, "Cache-Control": "private, max-age=1"},
+    )
 
 
 @router.post(
