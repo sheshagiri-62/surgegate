@@ -57,6 +57,8 @@ python tests/load/demo_loadtest.py cleanup
 ## 3. Close the window (same day)
 
 ```bash
+kubectl delete nodepools --all   # FIRST: Karpenter drains its own nodes (30 Nov: an orphaned
+                                 # node blocked the node security group for 10+ minutes)
 terraform -chdir=infra/envs/demo plan -out=off.tfplan -var=enable_loadtest=false \
   -var=enable_nat_gateway=true -var=enable_eks=true -var=enable_data=true -var=enable_kinesis=true
 terraform -chdir=infra/envs/demo apply off.tfplan    # issuer, key, k6 role, allow rule, Spot pool: GONE

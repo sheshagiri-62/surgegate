@@ -106,3 +106,36 @@ def test_redis_down_falls_back_to_postgres(api, monkeypatch):
     assert r.headers["X-Cache"] == "db"
     assert len(r.json()["seats"]) == 5
     assert upload(api, organiser(), event_id, SEATS_CSV).status_code == 404  # other tenant
+
+
+@needs_redis
+def test_a_hold_does_not_force_a_rebuild_and_shows_within_the_ttl(api):
+    """1 Dec fix: holds no longer delete the fresh copy (one rebuild per hold was the sale-start
+    bottleneck); the hold shows once the 1 s TTL runs out."""
+    from tests.test_holds import hold, open_event
+
+    event_id, ids = open_event(api)  # its seat map is now cached (fresh)
+    assert hold(api, event_id, ids[:1]).status_code == 201
+    assert seats(api, event_id).headers["X-Cache"] == "hit"  # not invalidated by the hold
+    time.sleep(cache.FRESH_TTL_SECONDS + 0.2)
+    body = seats(api, event_id).json()
+    assert next(s for s in body["seats"] if s["id"] == ids[0])["status"] == "held"
+
+
+@needs_redis
+def test_waiters_wait_for_the_first_build_instead_of_querying(api, monkeypatch):
+    _, event_id = event_with_seats(api)
+    r = cache.get_redis()
+    blob = seats(api, event_id).content
+    r.delete(f"seatmap:{event_id}", f"seatmap:{event_id}:stale")
+    r.set(f"seatmap:{event_id}:lock", "1", ex=2)  # someone else is building, no stale copy
+
+    calls = []
+
+    def builder_finishes(seconds):
+        if not calls:
+            r.set(f"seatmap:{event_id}", blob, ex=1)  # the other request's build lands
+        calls.append(seconds)
+
+    monkeypatch.setattr(cache.time, "sleep", builder_finishes)
+    assert seats(api, event_id).headers["X-Cache"] == "wait"

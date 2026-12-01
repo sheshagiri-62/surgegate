@@ -58,7 +58,7 @@ autoscaling:
   maxReplicas: 8 # x 10 DB connections (pool 5 + overflow 5) + workers < db.t4g.micro ~112
   targetCPU: 60
 prescale:
-  minReplicas: 6
+  minReplicas: 8 # = maxReplicas: no cold pods join in the middle of a sale-start burst (1 Dec)
 
 resources:
   requests:
