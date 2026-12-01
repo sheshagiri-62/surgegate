@@ -8,6 +8,8 @@ from sqlalchemy import text
 from tests.helpers import admitted_buyer, buyer, organiser
 from tests.test_organiser import create, upload
 
+from app import cache
+
 pytestmark = pytest.mark.integration
 
 TEN_SEATS = "section,row,number,zone,price_inr\n" + "".join(
@@ -42,6 +44,9 @@ def hold(api, event_id, seat_ids, headers=None):
 
 
 def statuses(api, event_id):
+    # Holds no longer invalidate the cached map (it may be up to 1 s old by design, 1 Dec):
+    # read the current state, as the seat-map tests check the TTL behaviour themselves.
+    cache.invalidate_seat_map(str(event_id))
     return {
         s["id"]: s["status"]
         for s in api.get(f"/book/{event_id}/seats", headers=buyer()).json()["seats"]
