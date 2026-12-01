@@ -342,6 +342,13 @@ resource "aws_wafv2_web_acl" "this" {
   }
 
   tags = local.tags
+
+  # Teardown: CloudFront must drop the ACL BEFORE it is deleted. Without this, Terraform deleted
+  # it first: "WAFAssociatedItemException ... being used by another resource" (demo, 30 Nov),
+  # the same ordering bug as the VPC origin (#77). Effective for ACLs created with it.
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # Logs only what WAF stopped, challenged or counted (allowed traffic is dropped, which keeps a
