@@ -369,7 +369,8 @@ def manifests(o: dict, st: dict, image: str) -> str:
                 "spec": {
                     "serviceAccountName": "k6",
                     "restartPolicy": "Never",
-                    "nodeSelector": {"surgegate.io/pool": "loadgen"},
+                    "nodeSelector": {"surgegate.io/pool": "loadgen"}
+                    | ({"topology.kubernetes.io/zone": st["zone"]} if st.get("zone") else {}),
                     "tolerations": [
                         {
                             "key": "surgegate.io/loadgen",
@@ -436,6 +437,7 @@ def start(args: argparse.Namespace) -> None:
     if not st.get("event_id"):
         sys.exit("run setup first")
     st["mb_per_vu"] = args.mb_per_vu
+    st["zone"] = args.zone  # AZ drill: keep the load generators out of the AZ being cut
     tag = kubectl(
         "-n",
         "booking",
@@ -723,6 +725,7 @@ def main() -> None:
     s.set_defaults(fn=setup)
     st = sub.add_parser("start")
     # measured 26 Nov: 2,000 idle VUs = 420 MB (0.21 MB/VU); 1.0 leaves room for open connections
+    st.add_argument("--zone", default="", help="run the k6 pods only in this AZ (AZ drill)")
     st.add_argument(
         "--mb-per-vu", type=float, default=1.0, help="k6 memory per VU (re-measure in the 10k run)"
     )

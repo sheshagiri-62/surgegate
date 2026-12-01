@@ -160,7 +160,9 @@ def report(_=None) -> None:
         EndTime=window[1],
     )
     series = {
-        x["Id"]: dict(zip([t.strftime("%H:%M") for t in x["Timestamps"]], x["Values"]))
+        x["Id"]: dict(
+            zip([t.astimezone(UTC).strftime("%H:%M") for t in x["Timestamps"]], x["Values"])
+        )
         for x in r["MetricDataResults"]
     }
     minutes = sorted(set().union(*[s.keys() for s in series.values()]))
