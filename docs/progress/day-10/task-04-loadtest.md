@@ -1,6 +1,6 @@
 # Week 2 · Day 10 Task 4 — k6 at 10,000 and 50,000 fans on the demo environment
 
-- **Date:** 2026-11-30 (UTC; 1 Dec IST), "go demo" window 19:39 → about 22:45 UTC
+- **Date:** 2026-11-30 → 1 Dec (UTC), "go demo" window 19:39 → about 03:00 UTC (hourly parts; ALB + 2 EIPs + WAF until 03:40)
 - **Phase / milestone:** Phase 5 → M5
 - **Status:** Done. Both runs completed with **0 oversold seats**; join SLO met at 50k; **booking
   latency SLO missed** (diagnosis below)
@@ -125,6 +125,8 @@ climbed back to its ceiling.
 | 11 | `MissingDependencyException: … pip install "botocore[crt]"` | The booking-api venv can't use `aws login` credentials | Runner from the queue venv |
 | 12 | **Finding:** 39,019 joins waiting in SQS at 21:45 (50k) | Demo kept dev's `sequencer_max_concurrency = 2` (≈ 75 numbered per second) | Not fixed tonight. Demo should set ~20; the fans still got "sale over" correctly |
 | 13 | **Finding:** booking p95 4–13 s for the first 3–4 minutes of each sale, at 30–40 req/s, DB CPU < 18%, pod CPU < 14% | Not CPU: most likely seat-map cache misses (every hold invalidates the 2,000-seat map, so each read rebuilds it) plus requests queueing for the 10 DB connections per pod | Not fixed tonight. Next: X-Ray at 100% for one run, cache the map with a short TTL instead of invalidate-on-hold, measure pool waits |
+| 15 | Demo teardown: node security group `Still destroying… 10m20s` | A Karpenter-launched node (`i-027e3a8a8615d5656`, t3a.medium) outlived Karpenter (Terraform removed the controller first) and held the security group's network interfaces | Terminated it (tag `karpenter.sh/discovery=surgegate-demo`); the apply finished. Next time: delete the NodePools (Karpenter drains its nodes) before the hourly-off apply |
+| 16 | `WAFAssociatedItemException: … your resource is being used by another resource` (×2) | Same ordering bug as the VPC origin: Terraform deleted the web ACL (and, through state dependencies, its IP set and regex set) before updating CloudFront | With your OK: demo state backed up, `state rm` of the ACL + IP set + regex set (state only), saved plan + apply (0 added, 1 changed, 5 destroyed), then deleted the 3 detached WAF objects with the API. Permanent fix: [#83](https://github.com/sheshagiri-62/surgegate/pull/83) |
 | 14 | 20 orders stuck `pending` (50k), 1 (10k) | k6 got the checkout but the payment never completed; holds expired after 10 min and the seats were resold | Expected behaviour; sold-out came 10 minutes later because of it |
 
 ## 5. How I verified it works
@@ -147,8 +149,9 @@ climbed back to its ceiling.
 
 ## 6. Cost impact
 
-- **Window 19:39 → about 22:45 UTC (about 3.1 h):** estimate **about $6–7**:
-  - hourly parts about $0.6/h → $1.9;
+- **Window 19:39 → about 03:00 UTC (about 7.3 h).** About 4 h of it was idle: demo stayed up
+  between the email sample (22:19) and the go-ahead to tear down. Estimate **about $9–10**:
+  - hourly parts about $0.6/h × 7.3 h → $4.4;
   - Spot k6 nodes $0.3;
   - WAF requests (4.8M × $0.60/M) $2.9;
   - API Gateway, DynamoDB, NAT data, SES about $1.5.

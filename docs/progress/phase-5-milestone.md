@@ -1,6 +1,6 @@
 # Phase 5 — Harden and scale → Milestone M5
 
-- **Checked on:** 2026-11-30, 19:39 → about 22:45 UTC (1 Dec 01:09 → about 04:15 IST), demo
+- **Checked on:** 2026-11-30 19:39 UTC → 1 Dec about 03:00 UTC (runs 20:59–22:05 UTC), demo
   environment through CloudFront (`https://d2pknb3vuu06ll.cloudfront.net`)
 - **"Done when"** (plan): *the 50,000-user test report shows the SLOs met with zero oversold
   seats, and a deliberately broken release rolls back on its own.*
@@ -17,7 +17,7 @@
 **Open to close M5 fully:** the booking path under a sale-start burst. Next steps: X-Ray at 100%
 for one run, then probably a short-TTL seat-map cache instead of invalidate-on-every-hold, and DB
 pool waits measured. Re-run 50k with the sequencer at about 20 concurrent. Your call whether to
-do it before the 2 Dec deadline (demo window about $6) or to report it as a known limit.
+do it before the 2 Dec deadline (demo window about $3–4 if torn down promptly) or to report it as a known limit.
 
 ## How to demo it
 
