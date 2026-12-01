@@ -12,7 +12,7 @@ its results are in the M5 milestone file. Dev went down on 27 Nov and stayed dow
 | 1. Pre-scaling 15 min before a sale; backpressure Lambda lowers the admission rate when p95 > 500 ms | [#65](https://github.com/sheshagiri-62/surgegate/pull/65) [#67](https://github.com/sheshagiri-62/surgegate/pull/67) [#68](https://github.com/sheshagiri-62/surgegate/pull/68) | [task-01-prescale-backpressure](task-01-prescale-backpressure.md) |
 | 2. Argo Rollouts canary with automatic rollback (broken release aborted 5 min 57 s after the merge, rolled back 9 s later); graceful-shutdown fix | [#69](https://github.com/sheshagiri-62/surgegate/pull/69)–[#73](https://github.com/sheshagiri-62/surgegate/pull/73) | [task-02-canary-rollback](task-02-canary-rollback.md) |
 | 3. GuardDuty, Security Hub (FSBP), Config, CloudTrail; Alpine base image (0 HIGH/CRITICAL); HIGH gate with an expiring exceptions file | [#73](https://github.com/sheshagiri-62/surgegate/pull/73) [#74](https://github.com/sheshagiri-62/surgegate/pull/74) | [task-03-security](task-03-security.md) |
-| 4. Demo load-test window **as code**: test token issuer (demo only), Spot k6 pool, full-flow k6 script, runner with the SQL oversold check | [#76](https://github.com/sheshagiri-62/surgegate/pull/76) | runbook [demo-loadtest](../../runbooks/demo-loadtest.md); results: [phase-5-milestone](../phase-5-milestone.md) |
+| 4. Demo window: k6 **10,000 and 50,000 real VUs**, 0 oversold both runs, joins 100% at 50k, booking p95 SLO missed, backpressure 600 → 143 → 600 | [#76](https://github.com/sheshagiri-62/surgegate/pull/76)–[#81](https://github.com/sheshagiri-62/surgegate/pull/81) | [task-04-loadtest](task-04-loadtest.md), [phase-5-milestone](../phase-5-milestone.md) |
 | 5. Base image upgrade + build gate on HIGH | [#74](https://github.com/sheshagiri-62/surgegate/pull/74) | [task-03-security](task-03-security.md) |
 
 ## Task 3: the 24-hour follow-up (measured 30 Nov)
@@ -64,7 +64,8 @@ more distributions. Please disassociate the VPC origin from all distributions be
 
 ## Not finished / open items
 
-- **Task 4 results** (10k / 50k runs): in the go-demo window, 1 Dec → [phase-5-milestone](../phase-5-milestone.md).
+- **Booking latency under a sale-start burst** (M5's open SLO) and the demo sequencer concurrency (2 → about 20): see [task-04-loadtest](task-04-loadtest.md) errors 12–13.
+- **15 ticket jobs in the demo DLQ** (failed before fix #81; test data), 2,334 queued jobs expire in 4 days. The DLQ alarm emailed you.
 - **FSBP quick fixes** (5 controls above), free.
 - **Signing-key rotation:** multi-key verifiers for the pass, queue-token and live-token keys.
 - **Audit consumer** (Day 8 Task 3) and **Azure** (Day 11 Task 3): moved to future work (your call, 1 Dec).
@@ -94,6 +95,7 @@ Full details in each report.
 | 16 | — | `make down`: `CannotDeleteEntityWhileInUse` (VPC origin) | One-off state rm + delete (above); #77 |
 | 17 | — | `make lost the Windows environment (USERPROFILE is empty)` | Run make through `cmd //c` |
 | 18 | — | Cost Explorer `end date past the beginning of next month` | AWS is in UTC (still 30 Nov): end date 1 Dec |
+| 19–32 | 4 | The demo window's 14 errors and findings (Karpenter policy size, authorizer needs the key, placeholder canary, slow shuffle, JWKS/SSM, empty KeyValueStore, SES AccessDenied, lost k6 logs, …) | See [task-04-loadtest](task-04-loadtest.md) §4 |
 
 ## Cost
 
@@ -108,4 +110,4 @@ ACL, Config (about $0.02/day), secrets, KMS, RDS snapshots.
 
 ## Next
 
-"go demo" (Task 4): demo plan + cost → your yes → 10k and 50k runs → M5.
+Day 11 on demo: AWS FIS AZ experiment + RDS restore drill (demo kept, hourly parts off). Your call on re-running 50k after a booking-latency fix.

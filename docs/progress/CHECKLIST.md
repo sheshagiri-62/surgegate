@@ -116,7 +116,7 @@ Tick a box only when the task report exists in `docs/progress/day-XX/`.
 
 **Day 9 — Fri 27 Nov**
 
-- [ ] 1. Build the `demo` environment: two NAT gateways, Multi-AZ RDS, Redis replica, Karpenter, 2+ nodes — **code + plan done ([task-01-demo-env](day-09/task-01-demo-env.md)); apply on Day 10 for the load tests (your call)**
+- [x] 1. Build the `demo` environment: two NAT gateways, Multi-AZ RDS, Redis replica, Karpenter, 2+ nodes — code + plan ([task-01-demo-env](day-09/task-01-demo-env.md)); **applied 30 Nov for the load tests** ([task-04-loadtest](day-10/task-04-loadtest.md)); hourly parts off again, demo kept
 - [x] 2. WAF on CloudFront and API Gateway: rate rules, managed bot rules on `/queue/*`, challenge before join ([task-02-waf](day-09/task-02-waf.md); burst → 429, curl join → challenged, webhooks never; queue Lambdas refuse requests not through CloudFront; your Chrome join check open)
   - **Must exclude `/webhooks/*`** from rate/bot/challenge rules (server-to-server payment webhooks; auth = HMAC signature). See [task-03-orders-checkout](day-07/task-03-orders-checkout.md).
 - [x] 3. Observability: structured logs, CloudWatch "sale room" dashboards, Container Insights, X-Ray through OpenTelemetry ([task-03-observability](day-09/task-03-observability.md); traces confirmed in X-Ray; Container Insights metrics in demo only, ~$0.60/day)
@@ -127,12 +127,12 @@ Tick a box only when the task report exists in `docs/progress/day-XX/`.
 - [x] 1. Pre-scaling job 15 minutes before a sale; backpressure Lambda lowering the admission rate when p95 > 500 ms ([task-01-prescale-backpressure](day-10/task-01-prescale-backpressure.md); live: 3rd pod ready 9 min before a sale; rate 250 → 175 → 122 when slow, back to 250 after)
 - [x] 2. Argo Rollouts canary for the booking API with automatic rollback on error rate ([task-02-canary-rollback](day-10/task-02-canary-rollback.md); broken release aborted 5 min 57 s after merge, rolled back 9 s later, 10.3% failed while live; graceful-shutdown fix: 0 errors in 2 restarts)
 - [x] 3. Security: GuardDuty, Security Hub, CloudTrail; ECR scan and Trivy gates; secrets rotation check ([task-03-security](day-10/task-03-security.md); trials to ~26 Dec, Config 27 types; follow-up: Config $0.02/day, FSBP 73%, 5 free quick fixes open ([SUMMARY](day-10/SUMMARY.md)); secrets: RDS master rotates every 7 days; 3 of 4 signing-key verifiers are single-key, so rotation needs multi-key support first, see report)
-- [ ] 4. k6 runs at 10,000 then 50,000 virtual users; record join success, booking p95, oversold seats, cost
+- [x] 4. k6 runs at 10,000 then 50,000 virtual users; record join success, booking p95, oversold seats, cost ([task-04-loadtest](day-10/task-04-loadtest.md); 50,000 real VUs, joins 100%, **0 oversold** both runs, booking p95 4–13 s for the first minutes ❌, backpressure 600 → 143 → 600, window ≈ $6–7)
   - **WAF (Day 9):** run k6 against the **CloudFront URL** (`QUEUE_API=https://<distribution>`; `execute-api` answers 403) with the load-generator ALLOW rule on: `-var=enable_waf=true -var=waf_load_test_enabled=true -var='waf_load_test_cidrs=["<generator IP>/32"]'`, and switch it off right after the run.
   - **Kinesis at 50k users (note from Day 8):** one provisioned shard takes 1,000 records/s (1 MB/s) for writes, so it will throttle (`ProvisionedThroughputExceededException`). For the demo environment, use **on-demand** mode or enough shards (`shard_count` in `infra/envs/demo`), and producers must handle throttling: retry with backoff in the background and never block or fail the request path (today's producers are best-effort and log on failure).
 - [x] 5. Base image upgrade for booking-api (clear the 3 HIGH ECR findings) and a build-deploy gate that fails on HIGH ([task-03-security](day-10/task-03-security.md); Alpine: 0 HIGH/CRITICAL, p95 +15%, CPU +6%; gate = fixable HIGH/CRITICAL + ECR scan, exceptions with expiry)
 
-- [ ] **M5:** the 50,000-user test report shows the SLOs met with zero oversold seats, and a deliberately broken release rolls back on its own
+- [ ] **M5:** the 50,000-user test report shows the SLOs met with zero oversold seats, and a deliberately broken release rolls back on its own — **partly met** ([phase-5-milestone](phase-5-milestone.md)): 50k + 0 oversold + rollback ✅, join SLO ✅, booking p95 SLO ❌ (open, your call)
 
 ## Phase 6 — Prove and present (Days 11–12) → M6
 
