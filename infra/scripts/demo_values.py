@@ -72,6 +72,12 @@ targetGroupBinding:
 
 database:
   instanceId: {NAME}-pg
+  # db.t4g.micro max_connections = 79 (~73 usable; 1 Dec run hit "remaining connection slots
+  # are reserved"). 8 pods x (4 + 2) = 48 + order worker 6 + Lambdas/admin ~10 = ~64.
+  pool:
+    size: 4
+    maxOverflow: 2
+    timeoutSeconds: 10
 
 auth:
   userPoolId: {get(o, "cognito_user_pool_id")}

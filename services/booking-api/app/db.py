@@ -111,6 +111,7 @@ def make_engine(url: str | URL | None = None, **kwargs) -> Engine:
     options = {
         "pool_size": int(os.getenv("DB_POOL_SIZE", "5")),
         "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "5")),
+        "pool_timeout": float(os.getenv("DB_POOL_TIMEOUT", "30")),
         "pool_pre_ping": True,
         "pool_recycle": 1800,
     } | kwargs  # explicit arguments win

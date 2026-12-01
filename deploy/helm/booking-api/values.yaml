@@ -50,6 +50,12 @@ aws:
 # app/db.py looks up the endpoint and the RDS-managed secret of this instance at start-up.
 database:
   instanceId: surgegate-dev-pg
+  # Connections per pod = size + maxOverflow. Budget: (pods x that) + order worker + Lambdas
+  # must stay under the instance's max_connections (db.t4g.micro: 79, ~73 usable).
+  pool:
+    size: 5
+    maxOverflow: 5
+    timeoutSeconds: 30
 
 # alembic upgrade head as an Argo CD Sync hook Job (wave -5) before the pods roll out.
 migrations:
