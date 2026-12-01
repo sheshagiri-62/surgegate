@@ -16,6 +16,12 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   value: {{ .Values.aws.region | quote }}
 - name: DB_INSTANCE_ID
   value: {{ .Values.database.instanceId | quote }}
+- name: DB_POOL_SIZE
+  value: {{ .Values.database.pool.size | quote }}
+- name: DB_MAX_OVERFLOW
+  value: {{ .Values.database.pool.maxOverflow | quote }}
+- name: DB_POOL_TIMEOUT
+  value: {{ .Values.database.pool.timeoutSeconds | quote }}
 - name: QUEUE_TABLE
   value: {{ .Values.queue.table | quote }}
 - name: SALE_EVENTS_STREAM
