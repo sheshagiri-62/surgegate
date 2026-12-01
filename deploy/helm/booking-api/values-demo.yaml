@@ -30,8 +30,8 @@ auth:
     - 1a8b2npfen2pea3kvjghpaml5c # test (load-test organiser script)
   # Load-test window ONLY (enable_loadtest): empty again after the test (re-run this script).
   loadtestIssuer:
-    issuer: "https://2zdyp4xjk6nhyh6d4dzoudbw6y0nryzz.lambda-url.ap-south-1.on.aws"
-    audience: "surgegate-demo-loadtest"
+    issuer: ""
+    audience: ""
 
 redis:
   host: master.surgegate-demo-redis.cr9kvu.aps1.cache.amazonaws.com

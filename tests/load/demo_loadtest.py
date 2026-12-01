@@ -603,7 +603,7 @@ def collect(_: argparse.Namespace) -> None:
         for line in kubectl("-n", NS, "logs", pod, "-c", "k6", check=False).splitlines():
             if line.startswith("K6_SUMMARY "):
                 shards.append(json.loads(line[len("K6_SUMMARY ") :]))
-    if not shards:
+    if len(shards) < st["shards"]:
         # Karpenter removes the empty Spot node a minute after the shards finish, and the pod
         # logs go with it (30 Nov 10k run): read the copies Container Insights shipped.
         pages = (
@@ -624,6 +624,7 @@ def collect(_: argparse.Namespace) -> None:
                 line = json.loads(msg).get("log", msg) if msg.startswith("{") else msg
                 if line.startswith("K6_SUMMARY "):
                     shards.append(json.loads(line[len("K6_SUMMARY ") :]))
+    shards = list({str(x["shard"]): x for x in shards}.values())  # one summary per shard
     total = lambda m, f="count": sum(s["metrics"].get(m, {}).get(f, 0) for s in shards)  # noqa: E731
     result = {
         "run": st["run"],
