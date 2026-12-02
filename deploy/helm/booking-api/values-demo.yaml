@@ -36,8 +36,8 @@ auth:
     - 1a8b2npfen2pea3kvjghpaml5c # test (load-test organiser script)
   # Load-test window ONLY (enable_loadtest): empty again after the test (re-run this script).
   loadtestIssuer:
-    issuer: "https://ufhdbqe6l64pzxrrgtbjlxseq40jzmtb.lambda-url.ap-south-1.on.aws"
-    audience: "surgegate-demo-loadtest"
+    issuer: ""
+    audience: ""
 
 redis:
   host: master.surgegate-demo-redis.cr9kvu.aps1.cache.amazonaws.com
@@ -85,5 +85,5 @@ tracing:
 
 rollout:
   analysis:
-    loadBalancer: app/surgegate-demo-api/6ae2f82187b3d3b5
-    targetGroup: targetgroup/surgegate-demo-booking-api/b051b1d703847324
+    loadBalancer: set-by-demo_values.py-after-the-first-apply
+    targetGroup: set-by-demo_values.py-after-the-first-apply

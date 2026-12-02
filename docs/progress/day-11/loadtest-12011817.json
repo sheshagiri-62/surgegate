@@ -1,0 +1,42 @@
+{
+  "run": "12011817",
+  "event_id": "eee9bf1b-287a-41f1-9233-a04e06243016",
+  "profile": "full: 1 VU = 1 fan",
+  "planned_fans": 10000,
+  "shards_reported": 2,
+  "shards_planned": 2,
+  "real_vus": 10000,
+  "joins_ok_rate": 0.9663,
+  "admitted": 6027,
+  "paid_orders": 1004,
+  "seats_paid": 2008,
+  "sold_out_at_seat_map": 4733,
+  "sale_over_while_waiting": 3636,
+  "timed_out": 0,
+  "hold_409": 1603,
+  "hold_gave_up": 133,
+  "http_requests": 718910,
+  "http_429_503": 0,
+  "http_5xx": 157,
+  "p95_ms_worst_shard": {
+    "join": 1226.6724911500003,
+    "serving": 2.1822008999999998,
+    "position": 48.5861946,
+    "admit": 70.9719073,
+    "seats": 4808.765022099998,
+    "hold": 15038.1836868,
+    "order": 17396.870930600002,
+    "pay": 1203.3674373999997
+  },
+  "p99_ms_worst_shard": {
+    "join": 1781.62521136,
+    "position": 112.21687582000223,
+    "admit": 137.68228062999916,
+    "seats": 15486.939769080027,
+    "hold": 19547.06245210001,
+    "order": 22216.4791244,
+    "pay": 1465.3329474000009
+  },
+  "sold_out_at": "2026-12-01T18:38:01.646730+00:00",
+  "sale_starts_at": "2026-12-01T18:23:33.898531+00:00"
+}

@@ -138,8 +138,8 @@ Tick a box only when the task report exists in `docs/progress/day-XX/`.
 
 **Day 11 — Sun 29 Nov**
 
-- [ ] 1. AWS FIS experiment: cut one AZ's subnets for 5 minutes during a k6 run; record lost orders (target 0)
-- [ ] 2. Restore drill: point-in-time restore of RDS to a new instance; record the time as RTO
+- [x] 1. AWS FIS experiment: cut one AZ's subnets for 5 minutes during a k6 run; record lost orders (target 0) ([day-11 report](day-11/task-01-booking-fis-restore.md); ap-south-1a + RDS failover, 38.9% booking errors during the cut, healthy 2 min after, 0 oversold, **lost 1 → 0** after one webhook re-send; webhook retry + reconciliation to do)
+- [x] 2. Restore drill: point-in-time restore of RDS to a new instance; record the time as RTO (**RTO 11.1 min**, RPO about 4 min; copy deleted)
 - [ ] 3. Azure: Static Web Apps status page; nightly backup copy to Blob Storage via GitHub Actions federated login — **future work** (1 Dec decision; README will say so)
 - [ ] 4. Cost report: total spend, cost per sale event from tags and Cost Explorer
 - [ ] 5. (added) UI polish:

@@ -1,0 +1,11 @@
+{
+  "source": "surgegate-demo-pg",
+  "target": "surgegate-demo-pg-restore-12011815",
+  "restore_started": "2026-12-01T18:15:20.227290+00:00",
+  "available_at": "2026-12-01T18:26:28.778568+00:00",
+  "rto_minutes": 11.1,
+  "rpo_seconds_at_start": 249,
+  "restored_endpoint": "surgegate-demo-pg-restore-12011815.cx802i8warp8.ap-south-1.rds.amazonaws.com",
+  "engine": "18.3",
+  "deleted_at": "2026-12-01T18:28:00.842269+00:00"
+}
