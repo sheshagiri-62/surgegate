@@ -60,6 +60,8 @@ class PaymentProvider(Protocol):
 
     def refund(self, payment_id: str, amount_paise: int) -> str: ...
 
+    def order_payments(self, provider_order_id: str) -> list[dict]: ...
+
 
 def payment_secret() -> dict:
     if raw := os.getenv("PAYMENT_SECRET_JSON"):
@@ -108,6 +110,23 @@ class MockProvider:
         except (urllib.error.URLError, TimeoutError, ValueError) as exc:
             log.error("mock provider %s failed: %s", path.split("/")[2], type(exc).__name__)
             raise ProviderError("payment provider unavailable") from exc
+
+    def _get(self, path: str) -> dict:
+        secret = payment_secret()
+        auth = base64.b64encode(f"{secret['key_id']}:{secret['key_secret']}".encode()).decode()
+        req = urllib.request.Request(  # noqa: S310 - http(s) only, checked in __init__
+            f"{self.api_url}{path}", headers={"Authorization": f"Basic {auth}"}, method="GET"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310 - http(s) only, checked in __init__
+                return json.loads(r.read())
+        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+            log.error("mock provider GET %s failed: %s", path.split("/")[2], type(exc).__name__)
+            raise ProviderError("payment provider unavailable") from exc
+
+    def order_payments(self, provider_order_id: str) -> list[dict]:
+        """Razorpay-shaped GET /v1/orders/{id}/payments: what reconciliation asks for."""
+        return self._get(f"/v1/orders/{provider_order_id}/payments").get("items", [])
 
     def create_order(
         self, amount_paise: int, currency: str, receipt: str, notes: dict[str, str]

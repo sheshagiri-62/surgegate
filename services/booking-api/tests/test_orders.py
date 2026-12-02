@@ -40,6 +40,9 @@ class FakeProvider:
     def refund(self, payment_id, amount_paise):
         return "rfnd_test"
 
+    def order_payments(self, provider_order_id):
+        return []
+
 
 @pytest.fixture
 def provider(api, monkeypatch):

@@ -32,6 +32,7 @@ class TestProvider(FakeProvider):
     def __init__(self):
         super().__init__()
         self.refunds = {}
+        self.payments = {}  # provider order id -> payments (reconciliation)
 
     def verify_webhook_signature(self, raw_body, signature):
         import hmac
@@ -40,6 +41,9 @@ class TestProvider(FakeProvider):
 
     def refund(self, payment_id, amount_paise):
         return self.refunds.setdefault(payment_id, f"rfnd_{uuid.uuid4().hex[:14]}")
+
+    def order_payments(self, provider_order_id):
+        return self.payments.get(provider_order_id, [])
 
 
 @pytest.fixture
@@ -353,3 +357,49 @@ def test_confirm_vs_release_race_exactly_one_outcome(flow):
         results.append(out["worker"])
     print("race outcomes:", {r: results.count(r) for r in set(results)})
     assert set(results) == {"paid", "paid_late"}, "both orders should have happened"
+
+
+# --- reconciliation (Day 12): a lost webhook doesn't lose the order ----------------------------
+def age(f, o, minutes=5):
+    with f.engine.begin() as c:
+        c.execute(
+            text("UPDATE orders SET created_at = now() - make_interval(mins => :m) WHERE id = :o"),
+            {"m": minutes, "o": o["order_id"]},
+        )
+
+
+def test_lost_webhook_is_reconciled_then_a_late_duplicate_changes_nothing(flow):
+    from app import reconcile
+
+    _, _, _, _, o = held_order(flow)
+    raw = webhook_body(o)  # the payment the provider captured; its webhook never arrived
+    payment = json.loads(raw)["payload"]["payment"]["entity"]
+    flow.provider.payments[o["provider_order_id"]] = [payment]
+    age(flow, o)
+
+    assert reconcile.reconcile(flow.factory, flow.provider) == {"paid": 1}
+    order_status, hold_status, seats, payments = state(flow, o)
+    assert (order_status, hold_status, payments) == ("paid", "converted", ["captured"])
+    assert all(s == ("sold", o["hold_id"], True) for s in seats)
+
+    # The webhook finally arrives (provider retry): exactly-once, nothing changes.
+    assert post(flow, raw).json() == {"status": "queued"}
+    assert [x.result for x in drain(flow)] == ["duplicate"]
+    assert state(flow, o) == (order_status, hold_status, seats, payments)
+    assert [p[0] for p in flow.published].count("order_paid") == 1
+    # ...and the next reconcile run doesn't pick a paid order again.
+    assert reconcile.reconcile(flow.factory, flow.provider) == {}
+
+
+def test_recent_or_unpaid_orders_are_left_alone(flow):
+    from app import reconcile
+
+    _, _, _, _, young = held_order(flow)  # younger than RECONCILE_AFTER_SECONDS
+    flow.provider.payments[young["provider_order_id"]] = [
+        json.loads(webhook_body(young))["payload"]["payment"]["entity"]
+    ]
+    _, _, _, _, unpaid = held_order(flow)
+    age(flow, unpaid)  # old enough, but the buyer never paid
+    results = reconcile.reconcile(flow.factory, flow.provider)
+    assert results["no_payment_yet"] >= 1 and "paid" not in results
+    assert state(flow, young)[0] == "pending" and state(flow, unpaid)[0] == "pending"
