@@ -59,3 +59,4 @@ Reports follow [TEMPLATE.md](TEMPLATE.md).
 | 2026-11-30 | 10 | Task 4 — demo window: k6 10k + 50k real VUs, 0 oversold, joins 100% at 50k, booking p95 SLO missed, backpressure 600 → 143 → 600; 6 bugs found, 4 fixed | [task-04-loadtest](day-10/task-04-loadtest.md) |
 | 2026-11-30 | 10 | **M5 — partly met** (booking latency SLO open) | [phase-5-milestone](phase-5-milestone.md) |
 | 2026-12-01 | 11 | Booking fix + re-test (hold p95 15 → 7.8 s, cause: DB connections at max_connections 79), FIS AZ outage (0 lost after webhook re-send, healthy in 2 min), RDS restore RTO 11.1 min | [day-11 report](day-11/task-01-booking-fis-restore.md) |
+| 2026-12-02 | 11 | Task 4 — Cost report: Nov $48.17 before credits (all credit-covered), project ≈ $50.8 (over the $50 target), $1.3–5.5 per sale event | [cost-report](day-11/cost-report.md) |
