@@ -203,7 +203,7 @@ module "data" {
   )
   restore_snapshot_id = var.restore_snapshot_id
 
-  pg_instance_class = "db.t4g.micro"
+  pg_instance_class = var.pg_instance_class
   pg_multi_az       = true # standby in the other AZ, automatic failover
   redis_node_type   = "cache.t4g.micro"
   redis_replicas    = 1 # primary + replica in the other AZ

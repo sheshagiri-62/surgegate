@@ -72,6 +72,10 @@ def ensure_provider_order(
 ) -> Order:
     if order.provider_order_id or order.status != OrderStatus.PENDING:
         return order
+    # End the transaction BEFORE the HTTP call: the connection goes back to the pool instead of
+    # sitting "idle in transaction" for the provider's round trip (Day 11: requests queued for
+    # DB connections while the database itself was idle).
+    db.commit()
     try:
         po = provider.create_order(
             order.amount_paise,

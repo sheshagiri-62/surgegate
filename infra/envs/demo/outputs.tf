@@ -151,3 +151,8 @@ output "loadtest_jwks_param" {
   description = "SSM parameter of the load-test issuer's public JWKS."
   value       = var.enable_loadtest ? module.loadtest_issuer[0].jwks_param : ""
 }
+
+output "pg_instance_class" {
+  description = "RDS instance class (sizes the booking API's DB pool in the demo values)."
+  value       = var.pg_instance_class
+}

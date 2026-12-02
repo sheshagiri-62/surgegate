@@ -117,3 +117,9 @@ variable "enable_chaos" {
   type        = bool
   default     = false
 }
+
+variable "pg_instance_class" {
+  description = "Demo RDS class. db.t4g.micro allows only 79 connections (Day 11: requests queued for them); db.t4g.small about 180 (+~$0.03/h Multi-AZ). The demo values derive each pod's DB pool from it (infra/scripts/demo_values.py)."
+  type        = string
+  default     = "db.t4g.small"
+}
