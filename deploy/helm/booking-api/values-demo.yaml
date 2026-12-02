@@ -4,7 +4,7 @@
 # 50k-fan load test: more pods, real CPU requests so the HPA means something on demo nodes.
 autoscaling:
   minReplicas: 3
-  maxReplicas: 8 # x 10 DB connections (pool 5 + overflow 5) + workers < db.t4g.micro ~112
+  maxReplicas: 8 # MAX_PODS: the DB pool budget below assumes this many pods
   targetCPU: 60
 prescale:
   minReplicas: 8 # = maxReplicas: no cold pods join in the middle of a sale-start burst (1 Dec)
@@ -21,11 +21,11 @@ targetGroupBinding:
 
 database:
   instanceId: surgegate-demo-pg
-  # db.t4g.micro max_connections = 79 (~73 usable; 1 Dec run hit "remaining connection slots
-  # are reserved"). 8 pods x (4 + 2) = 48 + order worker 6 + Lambdas/admin ~10 = ~64.
+  # Sized from the instance's max_connections (db.t4g.small: 180): 8 pods x (14 + 6)
+  # + 15 for workers/Lambdas/admin + 3 reserved (Day 11: a fixed 5+5 exceeded 79).
   pool:
-    size: 4
-    maxOverflow: 2
+    size: 14
+    maxOverflow: 6
     timeoutSeconds: 10
 
 auth:
@@ -36,8 +36,8 @@ auth:
     - 1a8b2npfen2pea3kvjghpaml5c # test (load-test organiser script)
   # Load-test window ONLY (enable_loadtest): empty again after the test (re-run this script).
   loadtestIssuer:
-    issuer: ""
-    audience: ""
+    issuer: "https://37japcy5r3jx4x5ccybropuyxa0cmnxm.lambda-url.ap-south-1.on.aws"
+    audience: "surgegate-demo-loadtest"
 
 redis:
   host: master.surgegate-demo-redis.cr9kvu.aps1.cache.amazonaws.com
@@ -85,5 +85,5 @@ tracing:
 
 rollout:
   analysis:
-    loadBalancer: set-by-demo_values.py-after-the-first-apply
-    targetGroup: set-by-demo_values.py-after-the-first-apply
+    loadBalancer: app/surgegate-demo-api/6a65c02e4df3cd02
+    targetGroup: targetgroup/surgegate-demo-booking-api/67307e34bf1917f3
