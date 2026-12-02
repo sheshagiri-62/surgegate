@@ -204,3 +204,41 @@ def test_refund_rules(client):
     assert too_much.status_code == 400
     assert client.post(f"/v1/payments/{ok}/refund", json={}).status_code == 401
     assert client.post("/v1/payments/pay_nope/refund", json={}, headers=AUTH).status_code == 404
+
+
+def test_failed_webhook_is_retried_with_backoff_until_2xx(client, sent, monkeypatch):
+    """Day 11 AZ drill: a webhook got a 502 once and was never retried. Now it is, like Razorpay."""
+    codes = iter([502, 503, 200])
+    monkeypatch.setattr(main, "http_send", lambda url, raw, headers: next(codes))
+    o = new_order(client)
+    client.post(
+        f"/mockpay/checkout/{o['id']}/pay", data={"outcome": "success"}, follow_redirects=False
+    )
+    d = client.get(f"/mockpay/test/orders/{o['id']}").json()["deliveries"]
+    assert [x["result"] for x in d] == [502, 503, 200]
+    assert len({x["event_id"] for x in d}) == 1  # the SAME event every time
+    assert [s for s in sent if s[0] == "slept"] == [("slept", 10), ("slept", 30)]
+
+
+def test_retries_stop_after_five_attempts(client, sent, monkeypatch):
+    monkeypatch.setattr(main, "http_send", lambda url, raw, headers: 502)
+    o = new_order(client)
+    client.post(
+        f"/mockpay/checkout/{o['id']}/pay", data={"outcome": "success"}, follow_redirects=False
+    )
+    d = client.get(f"/mockpay/test/orders/{o['id']}").json()["deliveries"]
+    assert len(d) == 5  # 1 + 4 retries over ~5 minutes (10 + 30 + 90 + 180 s)
+
+
+def test_order_payments_lists_the_payments_of_an_order(client):
+    o = new_order(client)
+    client.post(
+        f"/mockpay/checkout/{o['id']}/pay", data={"outcome": "success"}, follow_redirects=False
+    )
+    r = client.get(f"/v1/orders/{o['id']}/payments", headers=AUTH).json()
+    assert (
+        r["count"] == 1
+        and r["items"][0]["status"] == "captured"
+        and r["items"][0]["order_id"] == o["id"]
+    )
+    assert client.get(f"/v1/orders/{o['id']}/payments").status_code == 401

@@ -118,6 +118,13 @@ payments:
   # Webhook endpoint -> this SQS queue -> order worker (Day 7 Task 4).
   queueUrl: https://sqs.ap-south-1.amazonaws.com/968077439619/surgegate-dev-payments
 
+# Payment reconciliation (Day 12): ask the provider about orders still pending after
+# afterSeconds; confirm through the worker's exactly-once path. A lost webhook can't lose an order.
+reconcile:
+  enabled: true
+  schedule: "*/2 * * * *"
+  afterSeconds: 120
+
 # Order worker: same image, `python -m app.order_worker`, long-polls the payments queue and
 # confirms payments exactly once. Own service account and IAM role (infra/envs/dev/order_worker.tf).
 orderWorker:

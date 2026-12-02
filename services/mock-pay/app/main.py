@@ -163,6 +163,16 @@ def get_order(order_id: str, request: Request):
     return ORDERS[order_id]
 
 
+@app.get("/v1/orders/{order_id}/payments")
+def order_payments(order_id: str, request: Request):
+    """Razorpay-shaped: every payment made for an order (the booking API's reconciliation)."""
+    check_auth(request)
+    if order_id not in ORDERS:
+        raise HTTPException(404, "The id provided does not exist")
+    items = [p for p in PAYMENTS.values() if p["order_id"] == order_id]
+    return {"entity": "collection", "count": len(items), "items": items}
+
+
 class RefundIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -213,8 +223,14 @@ def spawn(fn, *args) -> None:
     threading.Thread(target=fn, args=args, daemon=True).start()
 
 
+# Razorpay retries a webhook that doesn't get a 2xx. Here: up to 5 tries over ~5 minutes
+# (Day 11 AZ drill: one webhook got a 502 right after the cut and was never retried).
+RETRY_DELAYS = [int(x) for x in os.getenv("WEBHOOK_RETRY_DELAYS", "10,30,90,180").split(",") if x]
+
+
 def deliver(order_id: str, event_id: str, raw: bytes, times: int, delay: int, bad_sig: bool):
-    """Send the SAME event (same body, same event id) `times` times, like Razorpay retries."""
+    """Send the SAME event (same body, same event id) `times` times (duplicates on purpose);
+    each send is retried with backoff until a 2xx, like Razorpay."""
     if delay:
         time.sleep(delay)
     url = os.getenv("WEBHOOK_URL", "")
@@ -225,25 +241,33 @@ def deliver(order_id: str, event_id: str, raw: bytes, times: int, delay: int, ba
         "X-Razorpay-Event-Id": event_id,
         "User-Agent": "mock-pay (Razorpay-shaped)",
     }
-    for attempt in range(1, times + 1):
-        record = {
-            "at": int(time.time()),
-            "attempt": attempt,
-            "event_id": event_id,
-            "bad_signature": bad_sig,
-        }
-        if not url:
-            record["result"] = "skipped: WEBHOOK_URL not set"
-        else:
-            try:
-                record["result"] = http_send(url, raw, headers)
-            except (urllib.error.URLError, TimeoutError) as exc:
-                record["result"] = f"error: {type(exc).__name__}"
-        with LOCK:
-            DELIVERIES.setdefault(order_id, []).append(record)
-        log.info(
-            "webhook %s attempt %d for %s -> %s", event_id, attempt, order_id, record["result"]
-        )
+    attempt = 0
+    for _ in range(times):
+        for wait in [0, *RETRY_DELAYS]:
+            if wait:
+                time.sleep(wait)
+            attempt += 1
+            record = {
+                "at": int(time.time()),
+                "attempt": attempt,
+                "event_id": event_id,
+                "bad_signature": bad_sig,
+            }
+            if not url:
+                record["result"] = "skipped: WEBHOOK_URL not set"
+            else:
+                try:
+                    record["result"] = http_send(url, raw, headers)
+                except (urllib.error.URLError, TimeoutError) as exc:
+                    record["result"] = f"error: {type(exc).__name__}"
+            with LOCK:
+                DELIVERIES.setdefault(order_id, []).append(record)
+            log.info(
+                "webhook %s attempt %d for %s -> %s", event_id, attempt, order_id, record["result"]
+            )
+            ok = isinstance(record["result"], int) and 200 <= record["result"] < 300
+            if ok or not url or bad_sig:  # a bad signature is a test of refusal: don't retry
+                break
 
 
 def pay(

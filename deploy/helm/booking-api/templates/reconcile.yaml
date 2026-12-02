@@ -1,0 +1,56 @@
+{{- if .Values.reconcile.enabled }}
+# Payment reconciliation (app/reconcile.py, Day 12): pending orders older than afterSeconds are
+# checked with the provider and confirmed/failed through the order worker's exactly-once path,
+# so a lost webhook never loses a paid order. Same image and IAM role as the order worker.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-reconcile
+  labels:
+    {{- include "booking-api.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.reconcile.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 110
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/component: reconcile
+        spec:
+          serviceAccountName: {{ .Values.orderWorker.serviceAccount }}
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: reconcile
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["python", "-m", "app.reconcile"]
+              env:
+                {{- include "booking-api.dbEnv" . | nindent 16 }}
+                {{- include "booking-api.paymentsEnv" . | nindent 16 }}
+                - name: RECONCILE_AFTER_SECONDS
+                  value: {{ .Values.reconcile.afterSeconds | quote }}
+                - name: OTEL_SERVICE_NAME
+                  value: reconcile
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 96Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+{{- end }}
