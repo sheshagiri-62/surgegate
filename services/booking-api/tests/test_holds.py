@@ -142,3 +142,25 @@ def test_only_buyers_can_hold(api):
     event_id, seats = open_event(api)
     assert hold(api, event_id, seats[:1], organiser()).status_code == 403
     assert api.post(f"/book/{event_id}/holds", json={"seat_ids": seats[:1]}).status_code == 401
+
+
+def test_no_db_connection_is_held_during_external_calls(api, monkeypatch, migrated_engine):
+    """Day 11: connections were held through Step Functions / Kinesis / provider round trips."""
+    from app import hold_timer
+    from app.routes import buyer as buyer_routes
+
+    seen = []
+
+    def start(hold_id, event_id, *a, **k):
+        seen.append(migrated_engine.pool.checkedout())
+        return True
+
+    monkeypatch.setattr(hold_timer, "start", start)
+    monkeypatch.setattr(
+        buyer_routes.sale_events,
+        "publish",
+        lambda *a, **k: seen.append(migrated_engine.pool.checkedout()),
+    )
+    event_id, ids = open_event(api)
+    assert hold(api, event_id, ids[:1]).status_code == 201
+    assert seen == [0, 0]  # no connection checked out while calling AWS

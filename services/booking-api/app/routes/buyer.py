@@ -68,10 +68,19 @@ def load_seat_map(db: Session, event_id: uuid.UUID) -> dict | None:
     }
 
 
+def _load_and_release(db: Session, event_id: uuid.UUID) -> dict | None:
+    """Read the map, then end the transaction at once: encoding + Redis happen without a DB
+    connection checked out."""
+    try:
+        return load_seat_map(db, event_id)
+    finally:
+        db.commit()
+
+
 @router.get("/{event_id}/seats")
 def seat_map(event_id: uuid.UUID, user: AnyUser, booking_pass: BookingPass, db: DB) -> Response:
     """Seat map with each seat's status. Served from Redis; may lag a moment behind holds."""
-    blob, source = cache.get_seat_map(str(event_id), lambda: load_seat_map(db, event_id))
+    blob, source = cache.get_seat_map(str(event_id), lambda: _load_and_release(db, event_id))
     if blob is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "event not found")
     # The cached JSON bytes as they are: no decode + re-encode of the ~300 KB map per request.
@@ -98,6 +107,9 @@ def hold_seats(
         return JSONResponse(
             status_code=err.status, content={"detail": err.detail, **jsonable(err.extra)}
         )
+    # The hold is committed: release the DB connection before the Step Functions and Kinesis
+    # calls (each a network round trip). The session reconnects only if release_now needs it.
+    db.close()
     # The 10-minute release timer must run; otherwise give the seats back at once.
     if not hold_timer.start(result.hold_id, event_id):
         hold_timer.release_now(db, result.hold_id)

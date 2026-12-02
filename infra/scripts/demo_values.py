@@ -26,6 +26,20 @@ NAME = "surgegate-demo"
 PREFIX = "surgegate/demo"
 PLACEHOLDER = "set-by-demo_values.py-after-the-first-apply"
 
+# PostgreSQL max_connections on RDS = LEAST(DBInstanceClassMemory / 9531392, 5000). Measured:
+# db.t4g.micro 79 (Day 11, SHOW max_connections). db.t4g.small: about 180 (re-check live).
+MAX_CONNECTIONS = {"db.t4g.micro": 79, "db.t4g.small": 180, "db.t4g.medium": 390}
+RESERVED = 3  # rds_reserved / superuser slots
+OTHERS = 15  # order worker, hold-release + ticket Lambdas, pre-scaler, reconcile, admin
+MAX_PODS = 8  # booking-api maxReplicas (autoscaling below)
+
+
+def pool_budget(instance_class: str) -> tuple[int, int]:
+    """(pool size, max overflow) per booking-api pod so that MAX_PODS pods + the others fit."""
+    per_pod = (MAX_CONNECTIONS.get(instance_class, 79) - RESERVED - OTHERS) // MAX_PODS
+    size = max(2, -(-per_pod * 2 // 3))
+    return size, max(1, per_pod - size)
+
 
 def outputs(path: str | None) -> dict:
     if not path:
@@ -47,6 +61,9 @@ HEADER = (
 
 
 def booking_api(o: dict) -> str:
+    pg = o.get("pg_instance_class") or "db.t4g.micro"
+    maxc, pods, others, res = MAX_CONNECTIONS.get(pg, 79), MAX_PODS, OTHERS, RESERVED
+    size, over = pool_budget(pg)
     cf = get(o, "api_url").rstrip("/")
     issuer, audience = o.get("loadtest_issuer") or "", o.get("loadtest_audience") or ""
     return (
@@ -55,7 +72,7 @@ def booking_api(o: dict) -> str:
 # 50k-fan load test: more pods, real CPU requests so the HPA means something on demo nodes.
 autoscaling:
   minReplicas: 3
-  maxReplicas: 8 # x 10 DB connections (pool 5 + overflow 5) + workers < db.t4g.micro ~112
+  maxReplicas: {pods} # MAX_PODS: the DB pool budget below assumes this many pods
   targetCPU: 60
 prescale:
   minReplicas: 8 # = maxReplicas: no cold pods join in the middle of a sale-start burst (1 Dec)
@@ -72,11 +89,11 @@ targetGroupBinding:
 
 database:
   instanceId: {NAME}-pg
-  # db.t4g.micro max_connections = 79 (~73 usable; 1 Dec run hit "remaining connection slots
-  # are reserved"). 8 pods x (4 + 2) = 48 + order worker 6 + Lambdas/admin ~10 = ~64.
+  # Sized from the instance's max_connections ({pg}: {maxc}): {pods} pods x ({size} + {over})
+  # + {others} for workers/Lambdas/admin + {res} reserved (Day 11: a fixed 5+5 exceeded 79).
   pool:
-    size: 4
-    maxOverflow: 2
+    size: {size}
+    maxOverflow: {over}
     timeoutSeconds: 10
 
 auth:
