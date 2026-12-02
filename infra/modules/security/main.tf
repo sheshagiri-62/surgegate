@@ -11,6 +11,7 @@
 #                 ~$0.003 per configuration item recorded.
 # enable_paid_services = false (make security-off) removes GuardDuty, Security Hub and the
 # Config recorder before the free trials end (~26 Dec 2026); the trail stays (free).
+# Free account hardening at the end (Day 12 FSBP quick fixes): SSM.7, EC2.7, S3.1, IAM.7, EC2.2.
 # ---------------------------------------------------------------------------
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
@@ -197,33 +198,18 @@ resource "aws_guardduty_detector_feature" "this" {
 }
 
 # --- AWS Config (only what FSBP checks) ------------------------------------------------------
-data "aws_iam_policy_document" "config_trust" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["config.amazonaws.com"]
-    }
-  }
-}
-
-resource "aws_iam_role" "config" {
-  count              = local.paid
-  name               = "${var.name}-config-recorder"
-  assume_role_policy = data.aws_iam_policy_document.config_trust.json
-  tags               = local.tags
-}
-
-resource "aws_iam_role_policy_attachment" "config" {
-  count      = local.paid
-  role       = aws_iam_role.config[0].name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWS_ConfigRole"
+# FSBP Config.1 wants the recorder on AWS Config's service-linked role (Day 12 quick fix;
+# replaces the custom surgegate-config-recorder role).
+resource "aws_iam_service_linked_role" "config" {
+  count            = local.paid
+  aws_service_name = "config.amazonaws.com"
+  description      = "AWS Config recorder (FSBP Config.1)"
 }
 
 resource "aws_config_configuration_recorder" "this" {
   count    = local.paid
   name     = var.name
-  role_arn = aws_iam_role.config[0].arn
+  role_arn = aws_iam_service_linked_role.config[0].arn
 
   recording_group {
     all_supported                 = false
@@ -268,4 +254,49 @@ resource "aws_securityhub_standards_subscription" "fsbp" {
   count         = local.paid
   standards_arn = "arn:aws:securityhub:${local.region}::standards/aws-foundational-security-best-practices/v/1.0.0"
   depends_on    = [aws_securityhub_account.this]
+}
+
+# --- Free account-level hardening (Day 12: Security Hub FSBP quick fixes) ---------------------
+# SSM.7: no public sharing of SSM documents.
+resource "aws_ssm_service_setting" "documents_no_public_sharing" {
+  setting_id    = "arn:aws:ssm:${local.region}:${local.account}:servicesetting/ssm/documents/console/public-sharing-permission"
+  setting_value = "Disable"
+}
+
+# EC2.7: every new EBS volume encrypted (aws/ebs key; our launch templates already encrypt).
+resource "aws_ebs_encryption_by_default" "this" {
+  enabled = true
+}
+
+# S3.1: account-level Block Public Access (no bucket here is public; the buyer site is served
+# through CloudFront OAC).
+resource "aws_s3_account_public_access_block" "this" {
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# IAM.7: strong password policy for IAM users with a console password. No max age, so no
+# existing password is forced to change.
+resource "aws_iam_account_password_policy" "this" {
+  minimum_password_length        = 14
+  require_lowercase_characters   = true
+  require_uppercase_characters   = true
+  require_numbers                = true
+  require_symbols                = true
+  allow_users_to_change_password = true
+  password_reuse_prevention      = 5
+}
+
+# EC2.2: the account's DEFAULT VPC (172.31/16, unused) keeps a default security group with
+# allow rules; managing it with no rules removes them. Our own VPCs already do this
+# (modules/network).
+data "aws_vpc" "default" {
+  default = true
+}
+
+resource "aws_default_security_group" "default_vpc" {
+  vpc_id = data.aws_vpc.default.id
+  tags   = merge(local.tags, { Name = "default-vpc-default-deny" })
 }
